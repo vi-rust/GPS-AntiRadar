@@ -46,6 +46,7 @@ class GpsAntiRadarApplication : Application() {
                 MapKitFactory.setApiKey(key)
                 MapKitFactory.initialize(context.applicationContext)
                 initialized = true
+                MapCacheSettings.applySavedLimit(context)
                 true
             } catch (_: Throwable) { false }
         }

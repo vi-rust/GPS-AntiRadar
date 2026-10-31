@@ -60,13 +60,13 @@ import java.lang.reflect.Method
  class CarTemplateTest {
 @Test
 fun releaseMetadataDescribesCurrentChanges() {
-assertEquals("4.9.20", BuildConfig.VERSION_NAME)
+assertEquals("4.9.21", BuildConfig.VERSION_NAME)
 val release = ReleaseHistory.find(BuildConfig.VERSION_NAME)
 assertTrue(release != null)
 assertTrue(release!!.changes.contains("2D/3D"))
-assertTrue(release!!.changes.contains("маршрут"))
-assertTrue(release!!.changes.contains("раза в час"))
-assertTrue(release!!.changes.contains("масштаб интерфейса"))
+assertTrue(release!!.changes.contains("кэша карты"))
+assertTrue(release!!.changes.contains("инструкция пользователя"))
+assertTrue(release!!.changes.contains("Linux"))
 }
 
 @Test @Throws(Exception::class)

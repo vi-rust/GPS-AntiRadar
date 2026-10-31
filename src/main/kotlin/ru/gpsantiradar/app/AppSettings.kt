@@ -7,6 +7,7 @@ import kotlin.math.sign
 object AppSettings {
     const val PREFERENCES = "settings"
     const val OVERSPEED_THRESHOLD = "overspeed_threshold_kmh"
+    const val MAP_CACHE_SIZE_MB = "map_cache_size_mb"
     const val MAPKIT_PENDING = "mapkit_startup_pending"
     const val HUD_TRANSPARENCY = "hud_transparency"
     const val ZONE_TRANSPARENCY = "zone_transparency"

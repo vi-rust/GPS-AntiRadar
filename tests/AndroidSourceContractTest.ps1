@@ -118,10 +118,10 @@ Assert-Contains $Activity 'R\.drawable\.ic_traffic' "Phone map must expose the t
 Assert-Contains $Activity 'putBoolean\(AppSettings\.TRAFFIC_VISIBLE, visible\)' "Traffic choice must be persisted"
 Assert-Contains $Activity 'trafficButtonView\.clearColorFilter\(\)' "Multicolor traffic icon must retain its road-condition colors"
 Assert-Contains $Activity 'val trafficParams = FrameLayout\.LayoutParams\([\s\S]*?Gravity\.TOP or Gravity\.END,[\s\S]*?setMargins\(0, dp\(110\), dp\(6\), 0\)' "Traffic button must sit below route search"
-Assert-Contains $Activity 'val positionParams = FrameLayout\.LayoutParams\([\s\S]*?Gravity\.TOP or Gravity\.END,[\s\S]*?setMargins\(0, dp\(214\), dp\(6\), 0\)' "Location button must sit below route search"
-Assert-Contains $Activity 'mapModeButtonView = Button\(this\)' "Phone map must expose the 2D/3D toggle button"
-Assert-Contains $Activity 'cameraMapLayer\?\.toggleMapDimension\(\)' "The 2D/3D button must control the shared map camera"
-Assert-Contains $Activity 'val mapModeParams = FrameLayout\.LayoutParams\([\s\S]*?Gravity\.TOP or Gravity\.END,[\s\S]*?setMargins\(0, dp\(162\), dp\(6\), 0\)' "The 2D/3D button must sit below the traffic button"
+Assert-Contains $Activity 'val positionParams = FrameLayout\.LayoutParams\([\s\S]*?Gravity\.TOP or Gravity\.END,[\s\S]*?setMargins\(0, dp\(162\), dp\(6\), 0\)' "Location button must sit below the traffic button"
+if ($Activity -match 'mapModeButtonView|mapModeParams') {
+    throw "Phone map must not expose the removed 2D/3D button"
+}
 if ($Activity -match 'zoomControlsView|zoomInButtonView|zoomOutButtonView') {
     throw "Phone map zoom buttons must not return"
 }
@@ -357,8 +357,8 @@ Assert-Contains $BuildGradle 'kotlin\.directories\.add\("src/test/kotlin"\)' "Te
 if ($BuildGradle -match 'src/ru') {
     throw "Legacy production source directory must not be configured"
 }
-Assert-Contains $BuildGradle 'versionCode\s*=\s*55' "Release versionCode changed unexpectedly"
-Assert-Contains $BuildGradle 'appVersionName\s*=\s*"4\.9\.20"' "Release versionName changed unexpectedly"
+Assert-Contains $BuildGradle 'versionCode\s*=\s*56' "Release versionCode changed unexpectedly"
+Assert-Contains $BuildGradle 'appVersionName\s*=\s*"4\.9\.21"' "Release versionName changed unexpectedly"
 foreach ($Dependency in @(
         [pscustomobject]@{ Configuration = "implementation"; Coordinate = "androidx.car.app:app:1.7.0" },
         [pscustomobject]@{ Configuration = "implementation"; Coordinate = "androidx.car.app:app-projected:1.7.0" },

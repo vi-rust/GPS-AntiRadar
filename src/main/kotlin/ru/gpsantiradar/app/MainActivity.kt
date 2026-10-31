@@ -95,7 +95,6 @@ class MainActivity : Activity() {
     private lateinit var positionButtonView: ImageButton
     private lateinit var trafficButtonView: ImageButton
     private lateinit var routeButtonView: ImageButton
-    private lateinit var mapModeButtonView: Button
     private lateinit var cameraHintView: TextView
     private lateinit var routeStatusView: TextView
     private var mapView: MapView? = null
@@ -467,7 +466,7 @@ class MainActivity : Activity() {
             dp(44),
             dp(44),
             Gravity.TOP or Gravity.END,
-        ).apply { setMargins(0, dp(214), dp(6), 0) }
+        ).apply { setMargins(0, dp(162), dp(6), 0) }
         overlay.addView(positionButtonView, positionParams)
 
         routeButtonView = iconButton(R.drawable.ic_route_search, "Маршрут по адресу").apply {
@@ -486,28 +485,6 @@ class MainActivity : Activity() {
             Gravity.TOP or Gravity.END,
         ).apply { setMargins(0, dp(58), dp(6), 0) }
         overlay.addView(routeButtonView, routeButtonParams)
-
-        mapModeButtonView = Button(this).apply {
-            text = "2D"
-            textSize = scaledSp(12)
-            setTextColor(primaryTextColor())
-            isAllCaps = false
-            minWidth = 0
-            minHeight = 0
-            setPadding(0, 0, 0, 0)
-            background = roundedBackground(controlSurfaceColor(), 7)
-            elevation = dp(4).toFloat()
-            contentDescription = "Переключить карту в 3D"
-            setOnClickListener {
-                cameraMapLayer?.toggleMapDimension()?.let(::updateMapModeButton)
-            }
-        }
-        val mapModeParams = FrameLayout.LayoutParams(
-            dp(44),
-            dp(44),
-            Gravity.TOP or Gravity.END,
-        ).apply { setMargins(0, dp(162), dp(6), 0) }
-        overlay.addView(mapModeButtonView, mapModeParams)
 
         trafficButtonView = iconButton(R.drawable.ic_traffic, "Скрыть пробки").apply {
             setOnClickListener {
@@ -1408,8 +1385,98 @@ class MainActivity : Activity() {
             ),
             LinearLayout.LayoutParams(-1, dp(86)),
         )
+        val cache = menuAction(R.drawable.ic_save, "Кэш карты")
+        content.addView(cache, LinearLayout.LayoutParams(-1, dp(54)))
         val dialog = showMenuDialog("Карта", content, backToRoot = true)
+        cache.setOnClickListener { showMapCacheMenu(); dialog.dismiss() }
         zoneDisplay.setOnClickListener { showZoneDisplayDialog(); dialog.dismiss() }
+    }
+
+    private fun showMapCacheMenu() {
+        if (!mapInitialized) {
+            Toast.makeText(this, "Карта недоступна", Toast.LENGTH_LONG).show()
+            return
+        }
+        val content = menuContent()
+        val usage = text("Занято: подсчёт…", 15, primaryTextColor(), Typeface.NORMAL)
+        content.addView(usage)
+        val values = MapCacheSettings.limitsMb
+        var savedIndex = values.indexOf(MapCacheSettings.selectedLimit(this))
+        val row = valueRow(R.drawable.ic_save)
+        val controls = row.getChildAt(1) as LinearLayout
+        val valueLabel = text("", 15, primaryTextColor(), Typeface.NORMAL)
+        controls.addView(valueLabel)
+        val seekBar = SeekBar(this).apply {
+            max = values.lastIndex
+            progress = savedIndex
+            contentDescription = "Размер кэша карты"
+        }
+        fun updateLabel() {
+            valueLabel.text = "Размер кэша: ${MapCacheSettings.limitTitle(values[seekBar.progress])}"
+        }
+        updateLabel()
+        val clear = menuAction(R.drawable.ic_broom, "Очистить кэш карты")
+        val dialog = showMenuDialog("Кэш карты", content)
+        fun refreshSize() {
+            MapCacheSettings.computeSize { bytes -> runOnUiThread {
+                if (dialog.isShowing) usage.text = if (bytes == null) "Не удалось определить размер" else
+                    "Занято: ${android.text.format.Formatter.formatFileSize(this, bytes)}"
+            } }
+        }
+        fun enableControls(view: View, enabled: Boolean) {
+            view.isEnabled = enabled
+            if (view is android.view.ViewGroup) {
+                for (index in 0 until view.childCount) enableControls(view.getChildAt(index), enabled)
+            }
+        }
+        fun setBusy(busy: Boolean) {
+            enableControls(row, !busy)
+            clear.isEnabled = !busy
+        }
+        fun applyLimit() {
+            val index = seekBar.progress
+            if (index == savedIndex) return
+            setBusy(true)
+            MapCacheSettings.setLimit(values[index]) { success -> runOnUiThread {
+                if (success) {
+                    savedIndex = index
+                    settingsPreferences.edit().putInt(AppSettings.MAP_CACHE_SIZE_MB, values[index]).apply()
+                }
+                if (!isFinishing && !isDestroyed && dialog.isShowing) {
+                    setBusy(false)
+                    if (!success) {
+                        seekBar.progress = savedIndex
+                        updateLabel()
+                        Toast.makeText(this, "Не удалось изменить размер кэша", Toast.LENGTH_LONG).show()
+                    }
+                    refreshSize()
+                }
+            } }
+        }
+        seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) = updateLabel()
+            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar) = applyLimit()
+        })
+        controls.addView(
+            sliderWithStepButtons(seekBar, "Размер кэша карты") { applyLimit() },
+            LinearLayout.LayoutParams(-1, dp(48)),
+        )
+        content.addView(row, LinearLayout.LayoutParams(-1, dp(86)))
+        content.addView(clear, LinearLayout.LayoutParams(-1, dp(54)))
+        refreshSize()
+        clear.setOnClickListener {
+            setBusy(true)
+            usage.text = "Очистка…"
+            MapCacheSettings.clear { success -> runOnUiThread {
+                if (!isFinishing && !isDestroyed && dialog.isShowing) {
+                    setBusy(false)
+                    Toast.makeText(this, if (success) "Кэш карты очищен" else
+                        "Не удалось очистить кэш карты", Toast.LENGTH_LONG).show()
+                    refreshSize()
+                }
+            } }
+        }
     }
 
     private fun showInterfaceMenu() {
@@ -1428,8 +1495,9 @@ class MainActivity : Activity() {
     private fun showApplicationMenu() {
         val content = menuContent()
         val update = menuAction(R.drawable.ic_refresh, "Обновить базу объектов")
+        val guide = menuAction(R.drawable.ic_book, "Инструкция пользователя")
         val about = menuAction(R.drawable.ic_info, "О программе")
-        listOf(update, about).forEach {
+        listOf(update, guide, about).forEach {
             content.addView(it, LinearLayout.LayoutParams(-1, dp(54)))
         }
         val dialog = showMenuDialog("Приложение", content, backToRoot = true)
@@ -1437,7 +1505,29 @@ class MainActivity : Activity() {
             dialog.dismiss()
             (application as GpsAntiRadarApplication).radarBaseUpdater().requestUpdate()
         }
+        guide.setOnClickListener { showUserGuide(); dialog.dismiss() }
         about.setOnClickListener { showAboutDialog(); dialog.dismiss() }
+    }
+
+    private fun showUserGuide() {
+        val content = menuContent().apply { setPadding(dp(20), dp(8), dp(20), dp(12)) }
+        for (section in UserGuide.sections) {
+            content.addView(
+                text(section.title, 17, primaryTextColor(), Typeface.BOLD),
+                LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(12), 0, dp(6)) },
+            )
+            content.addView(
+                text(section.body, 15, primaryTextColor(), Typeface.NORMAL).apply {
+                    setLineSpacing(dp(3).toFloat(), 1f)
+                },
+                LinearLayout.LayoutParams(-1, -2),
+            )
+        }
+        val dialog = showMenuDialog("Инструкция пользователя", content)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).apply {
+            text = "Назад"
+            setOnClickListener { showApplicationMenu(); dialog.dismiss() }
+        }
     }
 
     private fun menuContent(): LinearLayout = LinearLayout(this).apply {
@@ -2125,8 +2215,6 @@ class MainActivity : Activity() {
         applyControlTheme(positionButtonView, true)
         applyControlTheme(trafficButtonView, true)
         applyControlTheme(routeButtonView, true)
-        mapModeButtonView.setTextColor(primaryTextColor())
-        mapModeButtonView.background = roundedBackground(controlSurfaceColor(), 7)
         updateTrafficButtonStyle(isTrafficVisible())
         updateRouteButtonStyle(
             (application as GpsAntiRadarApplication).routeManager().snapshot.status,
@@ -2181,15 +2269,6 @@ class MainActivity : Activity() {
             7,
         )
         if (active) routeButtonView.setColorFilter(Color.WHITE) else tintIcon(routeButtonView)
-    }
-
-    private fun updateMapModeButton(is3d: Boolean) {
-        mapModeButtonView.text = if (is3d) "3D" else "2D"
-        mapModeButtonView.contentDescription = if (is3d) {
-            "Переключить карту в 2D"
-        } else {
-            "Переключить карту в 3D"
-        }
     }
 
     private fun renderRoute(snapshot: RouteSnapshot) {
