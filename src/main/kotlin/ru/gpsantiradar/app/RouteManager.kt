@@ -123,16 +123,22 @@ class RouteManager {
     }
 
     fun clearRoute() {
-        runOnMain {
-            requestGeneration++
-            visibleRouteId++
-            activeSession?.cancel()
-            activeSession = null
-            activeListener = null
-            detachActiveRoute()
-            lastRerouteAttemptMillis = 0L
-            lastProgressPublishMillis = 0L
-            publish(RouteSnapshot(requestId = visibleRouteId))
+        runOnMain { endRoute(RouteStatus.IDLE) }
+    }
+
+    private fun endRoute(status: RouteStatus) {
+        requestGeneration++
+        activeSession?.cancel()
+        activeSession = null
+        activeListener = null
+        detachActiveRoute()
+        lastRerouteAttemptMillis = 0L
+        val ended = RouteSnapshot(requestId = ++visibleRouteId, status = status)
+        publish(ended)
+        if (status == RouteStatus.ARRIVED) {
+            mainHandler.postDelayed({
+                if (snapshot === ended) publish(ended.copy(status = RouteStatus.IDLE))
+            }, ARRIVAL_MESSAGE_MILLIS)
         }
     }
 
@@ -153,13 +159,19 @@ class RouteManager {
             val routePoints = route.geometry.points
             if (routePoints.size < 2) return
             val previous = activeRoutePosition ?: PolylinePosition(0, 0.0)
-            val firstSegment = max(0, previous.segmentIndex - 1)
+            // Use the reachable end of the driving route, which can be offset from the address pin.
+            val nearFinish = RouteRefreshPolicy.nearFinish(location, routePoints.last())
+            val firstSegment = if (nearFinish) previous.segmentIndex else max(0, previous.segmentIndex - 1)
             val lastSegment = min(routePoints.lastIndex - 1, previous.segmentIndex + MAX_FORWARD_SEGMENTS)
             val projection = RouteProgress.closestPosition(
                 routePoints,
                 location,
                 firstSegment,
                 lastSegment,
+                // At a loop or parallel approach, prefer the earlier segment within GPS uncertainty.
+                firstMatchWithinMeters = if (nearFinish && accuracyMeters.isFinite()) {
+                    accuracyMeters.toDouble().coerceIn(5.0, 15.0)
+                } else 0.0,
             ) ?: return
             if (
                 RouteRefreshPolicy.shouldReroute(
@@ -178,6 +190,13 @@ class RouteManager {
                     snapshot.requestId,
                     replacingActiveRoute = true,
                 )
+                return
+            }
+            if (RouteRefreshPolicy.onFinalApproach(routePoints, projection)) {
+                if (nearFinish && accuracyMeters in 0f..RouteRefreshPolicy.ARRIVAL_RADIUS_METERS.toFloat()) {
+                    endRoute(RouteStatus.ARRIVED)
+                }
+                // Keep the remaining line and destination visible until arrival is confirmed.
                 return
             }
             if (projection.distanceMeters > RouteRefreshPolicy.snapDistanceMeters(accuracyMeters) ||
@@ -401,6 +420,7 @@ class RouteManager {
     }
 
     private companion object {
+        const val ARRIVAL_MESSAGE_MILLIS = 5_000L
         const val MAX_FORWARD_SEGMENTS = 300
         const val MIN_MEANINGFUL_PROGRESS_METERS = 0.5
     }

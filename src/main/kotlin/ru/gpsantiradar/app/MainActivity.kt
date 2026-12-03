@@ -2334,6 +2334,10 @@ class MainActivity : Activity() {
         if (!::routeStatusView.isInitialized) return
         when (snapshot.status) {
             RouteStatus.IDLE -> routeStatusView.visibility = View.GONE
+            RouteStatus.ARRIVED -> {
+                routeStatusView.text = getString(R.string.route_arrived)
+                routeStatusView.visibility = View.VISIBLE
+            }
             RouteStatus.BUILDING -> {
                 routeStatusView.text = "Строим маршрут…"
                 routeStatusView.visibility = View.VISIBLE

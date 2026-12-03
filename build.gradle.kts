@@ -43,7 +43,7 @@ android {
         applicationId = "ru.gpsantiradar.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 57
+        versionCode = 58
         versionName = appVersionName
         buildConfigField("String", "MAPKIT_API_KEY", "\"$mapkitApiKey\"")
     }

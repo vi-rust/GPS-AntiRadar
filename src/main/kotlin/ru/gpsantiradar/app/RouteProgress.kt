@@ -18,6 +18,7 @@ internal object RouteProgress {
         location: Point,
         minimumSegmentIndex: Int = 0,
         maximumSegmentIndex: Int = Int.MAX_VALUE,
+        firstMatchWithinMeters: Double = 0.0,
     ): RouteProjection? {
         if (points.size < 2) return null
         val firstSegment = minimumSegmentIndex.coerceIn(0, points.lastIndex - 1)
@@ -50,6 +51,7 @@ internal object RouteProgress {
                     point = interpolate(start, end, position),
                     distanceMeters = distance,
                 )
+                if (distance <= firstMatchWithinMeters) return best
             }
         }
         return best
@@ -128,6 +130,7 @@ internal object RouteProgress {
 }
 
 internal object RouteRefreshPolicy {
+    const val ARRIVAL_RADIUS_METERS = 30.0
     const val MAX_LOCATION_ACCURACY_METERS = 100f
     const val ROUTE_DEVIATION_METERS = 60.0
     const val REROUTE_COOLDOWN_MILLIS = 20_000L
@@ -135,6 +138,19 @@ internal object RouteRefreshPolicy {
     const val MAX_PROGRESS_UPDATE_METERS = 15.0
     const val PROGRESS_UPDATE_ACCURACY_FACTOR = 0.5
     const val MAX_PROGRESS_SILENCE_MILLIS = 3_000L
+
+    fun nearFinish(location: Point, finish: Point): Boolean =
+        Geo.distanceMeters(location.latitude, location.longitude, finish.latitude, finish.longitude) <=
+            ARRIVAL_RADIUS_METERS
+
+    fun onFinalApproach(points: List<Point>, projection: RouteProjection): Boolean {
+        val finish = points.last()
+        if (!nearFinish(projection.point, finish)) return false
+        val end = RouteProjection(points.lastIndex - 1, 1.0, finish, 0.0)
+        return RouteProgress.forwardDistanceMeters(
+            points, projection.segmentIndex, projection.segmentPosition, end,
+        ) <= ARRIVAL_RADIUS_METERS
+    }
 
     fun acceptsAccuracy(accuracyMeters: Float): Boolean =
         !accuracyMeters.isFinite() || accuracyMeters <= MAX_LOCATION_ACCURACY_METERS

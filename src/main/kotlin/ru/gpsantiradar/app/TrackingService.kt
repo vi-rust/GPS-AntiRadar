@@ -157,7 +157,7 @@ class TrackingService : Service(), LocationListener {
             trackingLocation.latitude,
             trackingLocation.longitude,
             headings.visualHeading,
-            if (trackingLocation.hasAccuracy()) trackingLocation.accuracy else Float.NaN,
+            if (location.hasAccuracy()) location.accuracy else Float.NaN,
             now,
         )
         val overspeedThresholdKmh = AppSettings.clampOverspeedThreshold(

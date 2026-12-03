@@ -7,6 +7,7 @@ enum class RouteStatus {
     IDLE,
     BUILDING,
     READY,
+    ARRIVED,
     ERROR,
 }
 

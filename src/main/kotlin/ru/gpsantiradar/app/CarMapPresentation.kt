@@ -428,6 +428,10 @@ class CarMapPresentation(
         routeMapLayer?.render(snapshot)
         when (snapshot.status) {
             RouteStatus.IDLE -> routeView.visibility = View.GONE
+            RouteStatus.ARRIVED -> {
+                routeView.text = routeView.context.getString(R.string.route_arrived)
+                routeView.visibility = View.VISIBLE
+            }
             RouteStatus.BUILDING -> {
                 routeView.text = "Строим маршрут…"
                 routeView.visibility = View.VISIBLE
