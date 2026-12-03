@@ -36,7 +36,7 @@ object AppSettings {
     const val MAX_LOCATION_ARROW_SCALE_TENTHS = 20
     const val LOCATION_ARROW_SCALE_STEP_TENTHS = 1
     const val DEFAULT_UI_SCALE_PERCENT = 100
-    const val MIN_UI_SCALE_PERCENT = 100
+    const val MIN_UI_SCALE_PERCENT = 50
     const val MAX_UI_SCALE_PERCENT = 200
     const val UI_SCALE_STEP_PERCENT = 10
     const val DEFAULT_MAP_SCALE_PERCENT = 100

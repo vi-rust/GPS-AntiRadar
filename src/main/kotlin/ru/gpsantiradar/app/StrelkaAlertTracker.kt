@@ -39,20 +39,10 @@ class StrelkaAlertTracker {
     private fun summarize(exited: MutableList<State>): Update {
         val ordered = states.values.sortedWith(nearestFirst)
         exited.sortWith(nearestFirst)
-        var closestActive: State? = null
-        var pendingVoice: State? = null
-        val closestTracking = ordered.firstOrNull()
-        val active = ArrayList<State>()
-        for (state in ordered) {
-            if (!state.active) continue
-            active += state
-            if (closestActive == null) closestActive = state
-            if (!state.spoken && pendingVoice == null) pendingVoice = state
-        }
-        return Update(exited, closestActive, pendingVoice, closestTracking, active)
+        return Update(exited, ordered.firstOrNull(), ordered.filter { it.active })
     }
 
-    fun markSpoken(objectId: Long) { states[objectId]?.spoken = true }
+    fun markEntryHandled(objectId: Long) { states[objectId]?.entryHandled = true }
     fun clear() = states.clear()
 
     class Observation(
@@ -66,7 +56,7 @@ class StrelkaAlertTracker {
     class State internal constructor(val `object`: CameraPoint) {
         var confidence = 0f
         var active = false
-        var spoken = false
+        var entryHandled = false
         var observed = false
         var distanceMeters = 0
         var activationDistance = 0
@@ -74,13 +64,12 @@ class StrelkaAlertTracker {
 
     class Update internal constructor(
         exited: List<State>,
-        val closestActive: State?,
-        val pendingVoice: State?,
         val closestTracking: State?,
-        active: List<State>
+        private val active: List<State>
     ) {
         val exited = exited.toList()
-        private val active = active.toList()
+        val closestActive = active.firstOrNull()
+        val pendingEntries = active.filterNot { it.entryHandled }
         val activeCount = active.size
         val activeCameraIds: LongArray = active.map { it.`object`.id }.toLongArray()
         fun displayCandidate(speedKmh: Float, thresholdKmh: Int): State? =
@@ -88,8 +77,14 @@ class StrelkaAlertTracker {
                 StrelkaAlertAlgorithm.isOverspeeding(it.`object`, speedKmh, thresholdKmh)
             } ?: closestActive
         fun overspeedCandidate(speedKmh: Float) = overspeedCandidate(speedKmh, AppSettings.DEFAULT_OVERSPEED_THRESHOLD_KMH)
-        fun overspeedCandidate(speedKmh: Float, thresholdKmh: Int): State? =
-            active.firstOrNull { it.spoken && StrelkaAlertAlgorithm.isOverspeeding(it.`object`, speedKmh, thresholdKmh) }
+        fun overspeedCandidate(
+            speedKmh: Float,
+            thresholdKmh: Int,
+            include: (CameraPoint) -> Boolean = { true },
+        ): State? = active.firstOrNull {
+            it.entryHandled && StrelkaAlertAlgorithm.isOverspeeding(it.`object`, speedKmh, thresholdKmh) &&
+                include(it.`object`)
+        }
     }
 
     companion object {

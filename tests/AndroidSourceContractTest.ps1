@@ -279,7 +279,7 @@ Assert-Contains $Activity 'text\(message, 14, Color\.WHITE, Typeface\.NORMAL\)' 
 Assert-Contains $Activity 'private fun iconButton\([\s\S]*?scaleType = ImageView\.ScaleType\.FIT_CENTER' "Main-screen action icons must scale with their button bounds"
 Assert-Contains $Activity 'mapWindow\.setScaleFactor\(mapScaleFactor\)' "MapKit rendering must use its independent map scale"
 Assert-Contains $Settings 'DEFAULT_UI_SCALE_PERCENT = 100' "UI scale must default to 100 percent"
-Assert-Contains $Settings 'MIN_UI_SCALE_PERCENT = 100' "UI scale minimum must remain 100 percent"
+Assert-Contains $Settings 'MIN_UI_SCALE_PERCENT = 50' "UI scale minimum must be 50 percent"
 Assert-Contains $Settings 'MAX_UI_SCALE_PERCENT = 200' "UI scale maximum must remain 200 percent"
 Assert-Contains $Settings 'UI_SCALE_STEP_PERCENT = 10' "UI scale step must remain 10 percent"
 Assert-Contains $Activity 'private fun uiScaleRow\(\): LinearLayout' "Interface scale must be controlled by an inline slider"
@@ -357,8 +357,8 @@ Assert-Contains $BuildGradle 'kotlin\.directories\.add\("src/test/kotlin"\)' "Te
 if ($BuildGradle -match 'src/ru') {
     throw "Legacy production source directory must not be configured"
 }
-Assert-Contains $BuildGradle 'versionCode\s*=\s*56' "Release versionCode changed unexpectedly"
-Assert-Contains $BuildGradle 'appVersionName\s*=\s*"4\.9\.21"' "Release versionName changed unexpectedly"
+Assert-Contains $BuildGradle 'versionCode\s*=\s*57' "Release versionCode changed unexpectedly"
+Assert-Contains $BuildGradle 'appVersionName\s*=\s*"4\.9\.22"' "Release versionName changed unexpectedly"
 foreach ($Dependency in @(
         [pscustomobject]@{ Configuration = "implementation"; Coordinate = "androidx.car.app:app:1.7.0" },
         [pscustomobject]@{ Configuration = "implementation"; Coordinate = "androidx.car.app:app-projected:1.7.0" },

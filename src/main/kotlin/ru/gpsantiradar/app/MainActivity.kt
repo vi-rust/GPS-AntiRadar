@@ -1346,8 +1346,65 @@ class MainActivity : Activity() {
 
     private fun showAlertsMenu() {
         val content = menuContent()
+        val settings = AlertAudioSettings(settingsPreferences)
+        val profile = menuAction(R.drawable.ic_speed_limit, "Профиль: ${settings.profile.title}")
+        profile.minimumHeight = dp(54)
+        if (settings.profile == AlertProfile.CUSTOM) {
+            val configure = Button(this).apply {
+                text = "Настройки"
+                isAllCaps = false
+                textSize = scaledSp(16)
+                setOnClickListener { showCustomAlertSettings(settings) }
+            }
+            profile.addView(configure, LinearLayout.LayoutParams(-2, -2))
+        }
+        content.addView(profile, LinearLayout.LayoutParams(-1, -2))
         content.addView(overspeedThresholdRow(), LinearLayout.LayoutParams(-1, dp(86)))
-        showMenuDialog("Оповещения", content, backToRoot = true)
+        val dialog = showMenuDialog("Оповещения", content, backToRoot = true)
+        profile.setOnClickListener {
+            showAlertChoice("Профиль оповещений", AlertProfile.entries.map { it.title }, settings.profile.ordinal) {
+                settings.profile = AlertProfile.entries[it]
+                dialog.dismiss()
+                showAlertsMenu()
+            }
+        }
+    }
+
+    private fun showCustomAlertSettings(settings: AlertAudioSettings) {
+        val content = menuContent()
+        for (type in RadarBaseTypes.typesByName()) {
+            val name = RadarBaseTypes.name(type)
+            val row = text("$name · ${settings.customSound(type).title}", 16, primaryTextColor(), Typeface.NORMAL).apply {
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                minHeight = dp(54)
+                gravity = Gravity.CENTER_VERTICAL
+                isFocusable = true
+            }
+            row.setOnClickListener {
+                showAlertChoice(name, AlertSound.entries.map { it.title }, settings.customSound(type).ordinal) {
+                    val sound = AlertSound.entries[it]
+                    settings.setCustomSound(type, sound)
+                    row.text = "$name · ${sound.title}"
+                }
+            }
+            content.addView(row)
+        }
+        showMenuDialog("Настройки профиля", content)
+    }
+
+    private fun showAlertChoice(title: String, choices: List<String>, selected: Int, select: (Int) -> Unit) {
+        val dialog = AlertDialog.Builder(this, dialogTheme())
+            .setTitle(title)
+            .setSingleChoiceItems(scaledTextAdapter(choices, android.R.layout.simple_list_item_single_choice), selected) {
+                choice, index ->
+                select(index)
+                choice.dismiss()
+            }
+            .setNegativeButton("Отмена", null)
+            .create()
+        trackSettingsMenuDialog(dialog)
+        dialog.show()
+        styleRoundedDialog(dialog)
     }
 
     private fun showMapMenu() {

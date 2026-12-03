@@ -3,6 +3,7 @@ package ru.gpsantiradar.app
 enum class CarMenuItem {
     UPDATE_DATABASE,
     OVERSPEED_THRESHOLD,
+    ALERT_PROFILE,
     LOCATION_ARROW_SCALE,
     HUD_TRANSPARENCY,
     ZONE_TRANSPARENCY,
@@ -15,7 +16,7 @@ enum class CarMenuItem {
 }
 
 enum class CarMenuGroup(val items: List<CarMenuItem>) {
-    ALERTS(listOf(CarMenuItem.OVERSPEED_THRESHOLD)),
+    ALERTS(listOf(CarMenuItem.OVERSPEED_THRESHOLD, CarMenuItem.ALERT_PROFILE)),
     MAP(
         listOf(
             CarMenuItem.LOCATION_ARROW_SCALE,

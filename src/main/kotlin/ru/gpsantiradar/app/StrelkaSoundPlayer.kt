@@ -36,9 +36,22 @@ class StrelkaSoundPlayer(context: Context) {
         `object`: CameraPoint,
         distanceMeters: Int,
         multipleActiveObjects: Boolean,
+        sound: AlertSound,
         trailingBeepDistanceMeters: Int? = null,
     ) {
         if (released) return
+        when (sound) {
+            AlertSound.SILENT -> return
+            AlertSound.SOUND -> add("alert.mp3", 1f)
+            AlertSound.VOICE -> addVoice(`object`, distanceMeters, multipleActiveObjects)
+        }
+        if (trailingBeepDistanceMeters != null) {
+            add("beep.mp3", StrelkaAlertAlgorithm.beepVolume(trailingBeepDistanceMeters))
+        }
+        startWorkerIfNeeded()
+    }
+
+    private fun addVoice(`object`: CameraPoint, distanceMeters: Int, multipleActiveObjects: Boolean) {
         if (!multipleActiveObjects) add("alert.mp3", 1f)
         add(typeClip(`object`.type), 1f)
         val limit = `object`.currentSpeedLimit()
@@ -56,10 +69,6 @@ class StrelkaSoundPlayer(context: Context) {
             41 -> add("average_speed_section_start.mp3", 1f)
             42 -> add("average_speed_section_finish.mp3", 1f)
         }
-        if (trailingBeepDistanceMeters != null) {
-            add("beep.mp3", StrelkaAlertAlgorithm.beepVolume(trailingBeepDistanceMeters))
-        }
-        startWorkerIfNeeded()
     }
 
     @Synchronized
@@ -71,10 +80,14 @@ class StrelkaSoundPlayer(context: Context) {
     }
 
     @Synchronized
-    fun objectFinished(`object`: CameraPoint) {
+    fun objectFinished(`object`: CameraPoint, sound: AlertSound) {
         if (released) return
         if (`object`.isCameraOrControl() && !`object`.isAverageSpeed()) {
-            add("cam_stop_voice.mp3", 1f)
+            when (sound) {
+                AlertSound.SILENT -> return
+                AlertSound.SOUND -> add("cam_stop.mp3", 1f)
+                AlertSound.VOICE -> add("cam_stop_voice.mp3", 1f)
+            }
             startWorkerIfNeeded()
         }
     }
@@ -104,23 +117,31 @@ class StrelkaSoundPlayer(context: Context) {
         var framesWritten = 0L
         try {
             while (!Thread.currentThread().isInterrupted) {
-                val request = synchronized(this) { queue.poll() } ?: break
+                val request = synchronized(this) {
+                    if (Thread.currentThread().isInterrupted) null else queue.poll()
+                } ?: break
                 val decoded = decodedClip(request.name) ?: continue
                 if (decoded.sampleRate != OUTPUT_SAMPLE_RATE || decoded.channelCount != OUTPUT_CHANNEL_COUNT) {
                     continue
                 }
                 if (track == null) {
-                    requestAudioFocus()
+                    synchronized(this) {
+                        if (released || Thread.currentThread().isInterrupted) return
+                        requestAudioFocus()
+                    }
                     track = createAudioTrack()
                     synchronized(this) {
-                        if (released) return
                         activeTrack = track
+                        if (released || Thread.currentThread().isInterrupted) return
                     }
                     framesWritten += writeSilence(track, AUDIO_ROUTE_WARMUP_MS)
                     // Preload the route warmup before play(). Short alerts such as beep.mp3 do
                     // not fill a large Automotive output buffer on their own and otherwise never
                     // cross the HAL's playback-start threshold.
-                    track.play()
+                    synchronized(this) {
+                        if (released || Thread.currentThread().isInterrupted) return
+                        track.play()
+                    }
                 }
                 framesWritten += writeClip(track, decoded, request.volume)
             }
@@ -387,6 +408,21 @@ class StrelkaSoundPlayer(context: Context) {
         if (audioFocusHeld && request != null) manager.abandonAudioFocusRequest(request)
         focusRequest = null
         audioFocusHeld = false
+    }
+
+    @Synchronized
+    fun stopPlayback() {
+        queue.clear()
+        playbackWorker?.interrupt()
+        // Silence buffered PCM immediately. The worker releases its track in finally.
+        activeTrack?.let { track ->
+            try {
+                track.pause()
+                track.flush()
+            } catch (_: IllegalStateException) {
+                // The output route may have disappeared.
+            }
+        }
     }
 
     @Synchronized

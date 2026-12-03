@@ -46,6 +46,10 @@ class CarMenuScreen internal constructor(
             items.addItem(row(CarMenuItem.EXIT))
         } else {
             for (item in group.items) items.addItem(row(item))
+            if (group == CarMenuGroup.ALERTS && audioSettings.profile == AlertProfile.CUSTOM && carContext.carAppApiLevel < 6) {
+                items.addItem(Row.Builder().setTitle("Настройки").setBrowsable(true)
+                    .setOnClickListener { screenManager.push(CarAlertTypesScreen(carContext)) }.build())
+            }
         }
         return ListTemplate.Builder()
             .setTitle(group?.let(::title) ?: "Меню")
@@ -76,6 +80,7 @@ class CarMenuScreen internal constructor(
             .setTitle(
                 when (item) {
                     CarMenuItem.THEME -> "Тема: ${ThemeSettings.mode(carContext).title()}"
+                    CarMenuItem.ALERT_PROFILE -> "Профиль: ${audioSettings.profile.title}"
                     CarMenuItem.ZONE_DISPLAY -> {
                         val stored = carContext.getSharedPreferences(
                             AppSettings.PREFERENCES,
@@ -107,6 +112,12 @@ class CarMenuScreen internal constructor(
                     invalidate()
                 }.setChecked(enabled).build(),
             )
+        } else if (item == CarMenuItem.ALERT_PROFILE && audioSettings.profile == AlertProfile.CUSTOM &&
+            carContext.carAppApiLevel >= 6
+        ) {
+            row.setOnClickListener { select(item) }
+                .addAction(Action.Builder().setTitle("Настройки")
+                    .setOnClickListener { screenManager.push(CarAlertTypesScreen(carContext)) }.build())
         } else {
             row.setBrowsable(item != CarMenuItem.UPDATE_DATABASE && item != CarMenuItem.EXIT)
                 .setOnClickListener { select(item) }
@@ -116,6 +127,7 @@ class CarMenuScreen internal constructor(
 
     private fun select(item: CarMenuItem) {
         when (item) {
+            CarMenuItem.ALERT_PROFILE -> screenManager.push(CarAlertChoiceScreen(carContext))
             CarMenuItem.UPDATE_DATABASE -> updateController.requestUpdate()
             CarMenuItem.OVERSPEED_THRESHOLD -> screenManager.push(
                 CarValueScreen(carContext, CarValueScreen.Setting.OVERSPEED_THRESHOLD, surfaceController),
@@ -150,6 +162,10 @@ class CarMenuScreen internal constructor(
         IconCompat.createWithResource(carContext, resourceId),
     ).build()
 
+    private val audioSettings = AlertAudioSettings(
+        carContext.getSharedPreferences(AppSettings.PREFERENCES, Context.MODE_PRIVATE),
+    )
+
     private class SharedUpdateController(private val updater: RadarBaseUpdater) : UpdateController {
         override fun requestUpdate() {
             updater.requestUpdate()
@@ -158,6 +174,7 @@ class CarMenuScreen internal constructor(
 
     companion object {
         private fun iconResource(item: CarMenuItem): Int = when (item) {
+            CarMenuItem.ALERT_PROFILE -> R.drawable.ic_speed_limit
             CarMenuItem.UPDATE_DATABASE -> R.drawable.ic_refresh
             CarMenuItem.OVERSPEED_THRESHOLD -> R.drawable.ic_speed_limit
             CarMenuItem.LOCATION_ARROW_SCALE -> R.drawable.ic_navigation
@@ -173,6 +190,7 @@ class CarMenuScreen internal constructor(
         }
 
         private fun title(item: CarMenuItem): String = when (item) {
+            CarMenuItem.ALERT_PROFILE -> "Профиль"
             CarMenuItem.UPDATE_DATABASE -> "Обновить базу"
             CarMenuItem.OVERSPEED_THRESHOLD -> "Предел превышения скорости"
             CarMenuItem.LOCATION_ARROW_SCALE -> "Размер стрелки"

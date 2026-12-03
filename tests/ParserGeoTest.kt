@@ -199,13 +199,15 @@ check((AppSettings.clampZoneTransparency(0) == 10
 && AppSettings.adjustZoneTransparency(85, 1) == 90),
 "zone transparency uses 10..90 with a 5 percent step")
 check((AppSettings.DEFAULT_UI_SCALE_PERCENT == 100
-&& AppSettings.normalizeUiScalePercent(0) == 100
+&& AppSettings.normalizeUiScalePercent(0) == 50
+&& AppSettings.normalizeUiScalePercent(50) == 50
+&& AppSettings.normalizeUiScalePercent(55) == 60
 && AppSettings.normalizeUiScalePercent(99) == 100
 && AppSettings.normalizeUiScalePercent(104) == 100
 && AppSettings.normalizeUiScalePercent(105) == 110
 && AppSettings.normalizeUiScalePercent(176) == 180
 && AppSettings.normalizeUiScalePercent(220) == 200),
-"UI scale defaults to 100 and normalizes 100..200 to 10 percent steps")
+"UI scale defaults to 100 and normalizes 50..200 to 10 percent steps")
 check((AppSettings.DEFAULT_MAP_SCALE_PERCENT == 100
 && AppSettings.normalizeMapScalePercent(0) == 100
 && AppSettings.normalizeMapScalePercent(104) == 100
@@ -447,7 +449,7 @@ if (!condition) throw AssertionError(message)
 }
 
 private fun verifyCarMenuItems() {
-check(java.util.Arrays.equals(CarMenuItem.values(), arrayOf<CarMenuItem?>(CarMenuItem.UPDATE_DATABASE, CarMenuItem.OVERSPEED_THRESHOLD, CarMenuItem.LOCATION_ARROW_SCALE, CarMenuItem.HUD_TRANSPARENCY, CarMenuItem.ZONE_TRANSPARENCY, CarMenuItem.ACTIVE_ZONE_TRANSPARENCY, CarMenuItem.ZONE_DISPLAY, CarMenuItem.AUTO_ROTATE_MAP, CarMenuItem.THEME, CarMenuItem.ABOUT, CarMenuItem.EXIT)),
+check(java.util.Arrays.equals(CarMenuItem.values(), arrayOf<CarMenuItem?>(CarMenuItem.UPDATE_DATABASE, CarMenuItem.OVERSPEED_THRESHOLD, CarMenuItem.ALERT_PROFILE, CarMenuItem.LOCATION_ARROW_SCALE, CarMenuItem.HUD_TRANSPARENCY, CarMenuItem.ZONE_TRANSPARENCY, CarMenuItem.ACTIVE_ZONE_TRANSPARENCY, CarMenuItem.ZONE_DISPLAY, CarMenuItem.AUTO_ROTATE_MAP, CarMenuItem.THEME, CarMenuItem.ABOUT, CarMenuItem.EXIT)),
 "car menu exposes all actions")
 check(CarMenuGroup.MAP.items == listOf(CarMenuItem.LOCATION_ARROW_SCALE, CarMenuItem.AUTO_ROTATE_MAP, CarMenuItem.ZONE_DISPLAY, CarMenuItem.ZONE_TRANSPARENCY, CarMenuItem.ACTIVE_ZONE_TRANSPARENCY)
 && CarMenuItem.EXIT !in CarMenuGroup.entries.flatMap { it.items },
@@ -498,16 +500,16 @@ observation(`object`, 480, true, false)), 72f, false)
 check(update!!.closestActive == null, "approach is not announced too early")
 update = tracker.update(Collections.singletonList(
 observation(`object`, 450, true, false)), 72f, false)
-check(update!!.pendingVoice != null, "confirmed entry requests one voice alert")
-tracker.markSpoken(`object`.id)
+check(update!!.pendingEntries.size == 1, "confirmed entry requests one alert")
+tracker.markEntryHandled(`object`.id)
 
 update = tracker.update(Collections.singletonList(
 observation(`object`, 430, false, false)), 72f, false)
-check(update!!.closestActive != null && update!!.pendingVoice == null,
+check(update!!.closestActive != null && update!!.pendingEntries.isEmpty(),
 "brief zone loss keeps active alert without repeating voice")
 update = tracker.update(Collections.singletonList(
 observation(`object`, 410, true, false)), 72f, false)
-check(update!!.closestActive != null && update!!.pendingVoice == null,
+check(update!!.closestActive != null && update!!.pendingEntries.isEmpty(),
 "return to zone preserves spoken state")
 
 update = tracker.update(Collections.singletonList(
@@ -521,7 +523,7 @@ tracker.update(Collections.singletonList(
 observation(`object`, 480, true, false)), 72f, false)
 update = tracker.update(Collections.singletonList(
 observation(`object`, 450, true, false)), 72f, false)
-check(update!!.pendingVoice != null,
+check(update!!.pendingEntries.isNotEmpty(),
 "new confirmed approach after exit repeats the voice alert")
 }
 
@@ -560,6 +562,12 @@ val reversed = activeTracker(java.util.Arrays.asList(lower, higher), 90f)
 .snapshot().overspeedCandidate(90f)!!.`object`.id
 check(forward == lowerId.id && reversed == lowerId.id,
 "equal-distance overspeed selection is stable across input order")
+val mixed = activeTracker(listOf(lower, higher), 90f).snapshot()
+check(mixed.overspeedCandidate(90f, 10) { it.id != lowerId.id }?.`object`?.id == higherId.id,
+"a silent object must not suppress the other object's overspeed signal")
+check(mixed.overspeedCandidate(90f, 10) { false } == null &&
+    mixed.displayCandidate(90f, 10)?.`object`?.id == lowerId.id,
+"silent objects still participate in visual overspeed warnings")
 
 val highLimit = marker(530, 55.754, 37.614, 1)
 highLimit.speedRules = SpeedControlRules.encode(100, false,
@@ -581,7 +589,7 @@ val update = tracker.update(observations, speedKmh, true)
 check(update!!.activeCount == observations!!.size, "test objects become active")
 for (item in observations!!)
 {
-tracker.markSpoken(item!!.`object`.id)
+tracker.markEntryHandled(item!!.`object`.id)
 }
 return tracker
 }
@@ -647,9 +655,9 @@ return StrelkaAlertTracker.Observation(`object`, distance,
 
 private fun verifyKnownReleaseHistory() {
 val releases = ReleaseHistory.entries()
-check(releases!!.size == 25, "about dialog contains every known release")
+check(releases!!.size == 26, "about dialog contains every known release")
 check(releases!!.map { it.version } == listOf(
-"4.9.21", "4.9.20", "4.9.19", "4.9.18", "4.9.17", "4.9.16", "4.9.15", "4.9.14", "4.9.13", "4.9.12", "4.9.11", "4.9.10", "4.9.9", "4.9.8", "4.9.7",
+"4.9.22", "4.9.21", "4.9.20", "4.9.19", "4.9.18", "4.9.17", "4.9.16", "4.9.15", "4.9.14", "4.9.13", "4.9.12", "4.9.11", "4.9.10", "4.9.9", "4.9.8", "4.9.7",
 "4.9.6", "4.9.5", "4.9.4", "4.9.3", "4.9.2", "4.9.1", "4.9.0",
 "4.8.1", "4.8.0", "4.7.1"),
 "release history is newest first")
@@ -658,14 +666,11 @@ for (release in releases!!)
 check(release!!.changes != null && !release!!.changes.trim().isEmpty(),
 "every release has a visible change description")
 }
-val current = ReleaseHistory.find("4.9.21")
+val current = ReleaseHistory.find("4.9.22")
 check(current != null && !current!!.changes.trim().isEmpty(),
 "current release has a visible change description")
-check((current!!.changes.contains("2D/3D")
-&& current!!.changes.contains("кэша карты")
-&& current!!.changes.contains("инструкция пользователя")
-&& current!!.changes.contains("Linux")),
-"current release describes the completed 4.9.21 feature set")
+check(listOf("Голос", "Звук", "Тихо", "Пользователь", "50%", "200%").all { it in current!!.changes },
+"current release describes the audio profiles and interface scale")
 val previous = ReleaseHistory.find("4.9.19")
 check((previous != null && previous!!.changes.contains("пешеходном переходе")
 && previous!!.changes.contains("звуковой сигнал превышения")),

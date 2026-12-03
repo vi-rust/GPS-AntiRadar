@@ -60,13 +60,11 @@ import java.lang.reflect.Method
  class CarTemplateTest {
 @Test
 fun releaseMetadataDescribesCurrentChanges() {
-assertEquals("4.9.21", BuildConfig.VERSION_NAME)
+assertEquals("4.9.22", BuildConfig.VERSION_NAME)
 val release = ReleaseHistory.find(BuildConfig.VERSION_NAME)
 assertTrue(release != null)
-assertTrue(release!!.changes.contains("2D/3D"))
-assertTrue(release!!.changes.contains("кэша карты"))
-assertTrue(release!!.changes.contains("инструкция пользователя"))
-assertTrue(release!!.changes.contains("Linux"))
+assertTrue(release!!.changes.contains("Настройки"))
+assertTrue(release.changes.contains("по алфавиту"))
 }
 
 @Test @Throws(Exception::class)
@@ -242,6 +240,78 @@ assertNull(findTextStartingWith(dialog!!.getWindow()!!.getDecorView(),
 "Расстояние оповещения"))
 dialog!!.dismiss()
 activity!!.finish()
+}
+
+@Test
+fun customAlertChoicesSurviveProfileChangesAcrossPhoneAndCar() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val preferences = context.getSharedPreferences(AppSettings.PREFERENCES, Context.MODE_PRIVATE)
+    preferences.edit().clear().commit()
+    val settings = AlertAudioSettings(preferences)
+    val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
+    val root = activity.findViewById<View>(android.R.id.content)
+    requireNotNull(findByDescription(root, "Меню")).performClick()
+    fun latest() = requireNotNull(ShadowAlertDialog.getLatestAlertDialog())
+    fun select(index: Int) {
+        val list = latest().listView
+        list.performItemClick(list.adapter.getView(index, null, list), index, list.adapter.getItemId(index))
+    }
+    val alerts = requireNotNull(findText(latest().window!!.decorView, "Оповещения"))
+    (alerts.parent as View).performClick()
+    val profile = requireNotNull(findText(latest().window!!.decorView, "Профиль: Голос"))
+    assertNull(findText(latest().window!!.decorView, "Настройки"))
+    (profile.parent as View).performClick()
+    select(AlertProfile.CUSTOM.ordinal)
+    val alertsDialog = latest()
+    assertNull(findText(alertsDialog.window!!.decorView, "Стационарная камера · Голос"))
+    val configure = requireNotNull(findText(alertsDialog.window!!.decorView, "Настройки"))
+    val profileTitle = requireNotNull(findText(alertsDialog.window!!.decorView, "Профиль: Пользователь"))
+    val profileRow = profileTitle.parent as android.widget.LinearLayout
+    assertSame(profileRow, configure.parent)
+    assertEquals(android.widget.LinearLayout.HORIZONTAL, profileRow.orientation)
+    assertTrue(profileRow.indexOfChild(profileTitle) < profileRow.indexOfChild(configure))
+    configure.performClick()
+    val settingsDialog = latest()
+    val objects = settingsDialog.window!!.decorView
+    val list = requireNotNull(findText(objects, "Авария · Голос")).parent as ViewGroup
+    val names = (0 until list.childCount).map { (list.getChildAt(it) as TextView).text.toString().substringBefore(" · ") }
+    val collator = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("ru"))
+    assertEquals(RadarBaseTypes.allTypes().map(RadarBaseTypes::name).sortedWith(collator), names)
+    requireNotNull(findText(objects, "Стационарная камера · Голос")).performClick()
+    select(AlertSound.SILENT.ordinal)
+    requireNotNull(findText(objects, "Дорожные работы · Голос")).performClick()
+    select(AlertSound.SOUND.ordinal)
+    assertEquals(AlertSound.SILENT, settings.soundFor(1))
+    assertEquals(AlertSound.SOUND, settings.soundFor(61))
+    assertEquals(AlertSound.VOICE, settings.soundFor(2))
+    settingsDialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+    assertFalse(settingsDialog.isShowing)
+    assertTrue(alertsDialog.isShowing)
+
+    val car = carContext()
+    for (mode in AlertProfile.entries) {
+        val template = CarAlertChoiceScreen(car).onGetTemplate() as ListTemplate
+        val rows = template.singleList!!.items
+        assertEquals(listOf("Голос", "Звук", "Тихо", "Пользователь"), rowTitles(rows))
+        click(rows[mode.ordinal] as Row)
+        assertEquals(mode, settings.profile)
+        assertEquals(mode.sound ?: AlertSound.SILENT, settings.soundFor(1))
+        assertEquals(mode.sound ?: AlertSound.SOUND, settings.soundFor(61))
+    }
+    val carAlerts = CarMenuScreen(car, null, FakeUpdateController(), {}, CarMenuGroup.ALERTS)
+    car.updateHandshakeInfo(androidx.car.app.HandshakeInfo("test.host", 6))
+    val inlineRows = (carAlerts.onGetTemplate() as ListTemplate).singleList!!.items
+    val customRow = inlineRows.filterIsInstance<Row>().single { it.title.toString() == "Профиль: Пользователь" }
+    val action = customRow.actions.single()
+    assertEquals("Настройки", action.title.toString())
+    click(action)
+    assertTrue((car.getCarService(androidx.car.app.ScreenManager::class.java) as TestScreenManager).screensPushed.last() is CarAlertTypesScreen)
+    car.updateHandshakeInfo(androidx.car.app.HandshakeInfo("test.host", 5))
+    val legacyRows = (carAlerts.onGetTemplate() as ListTemplate).singleList!!.items
+    assertEquals("Настройки", rowTitles(legacyRows).last())
+    alertsDialog.dismiss()
+    activity.finish()
 }
 
 @Test
@@ -450,7 +520,7 @@ screenManager!!.reset()
 click(rootItems!!.get(0) as Row)
 val alerts = screenManager!!.getScreensPushed().get(0) as CarMenuScreen
 val alertItems = (alerts!!.onGetTemplate() as ListTemplate).getSingleList()!!.getItems()
-assertEquals(Arrays.asList("Предел превышения скорости"), rowTitles(alertItems!!))
+assertEquals(Arrays.asList("Предел превышения скорости", "Профиль: Голос"), rowTitles(alertItems!!))
 screenManager!!.reset()
 click(alertItems!!.get(0) as Row)
 assertEquals("Предел превышения скорости",

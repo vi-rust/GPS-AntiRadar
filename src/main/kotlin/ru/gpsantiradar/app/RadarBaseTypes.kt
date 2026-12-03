@@ -1,5 +1,8 @@
 package ru.gpsantiradar.app
 
+import java.text.Collator
+import java.util.Locale
+
 /** RadarBase object categories and user-facing names. */
 object RadarBaseTypes {
     private val allTypes = intArrayOf(
@@ -10,6 +13,10 @@ object RadarBaseTypes {
     )
     private val cameraTypes = setOf(0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 41, 42, 43, 100, 103, 104, 105, 106, 107, 108, 171, 172)
     fun allTypes(): IntArray = allTypes.copyOf()
+    fun typesByName(): List<Int> {
+        val collator = Collator.getInstance(Locale.forLanguageTag("ru"))
+        return allTypes.sortedWith { first, second -> collator.compare(name(first), name(second)) }
+    }
     fun isCameraOrControl(type: Int) = type in cameraTypes
     fun name(type: Int): String = when (type) {
         0 -> "Неизвестная опасность"; 1 -> "Стационарная камера"; 2 -> "Пост ДПС"

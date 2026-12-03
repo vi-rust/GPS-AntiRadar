@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.Location
@@ -28,6 +29,11 @@ class TrackingService : Service(), LocationListener {
     private lateinit var locationManager: LocationManager
     private lateinit var database: CameraDatabase
     private lateinit var soundPlayer: StrelkaSoundPlayer
+    private val preferences by lazy { getSharedPreferences(AppSettings.PREFERENCES, MODE_PRIVATE) }
+    private val audioSettings by lazy { AlertAudioSettings(preferences) }
+    private val audioSettingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (AlertAudioSettings.affectsAudio(key)) soundPlayer.stopPlayback()
+    }
     private var previousGps: Location? = null
     private var lastRadarScan: Location? = null
     private var radarHeading = Float.NaN
@@ -41,6 +47,7 @@ class TrackingService : Service(), LocationListener {
         database = CameraDatabase(this)
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         soundPlayer = StrelkaSoundPlayer(this)
+        preferences.registerOnSharedPreferenceChangeListener(audioSettingsListener)
         createChannel()
     }
 
@@ -286,13 +293,13 @@ class TrackingService : Service(), LocationListener {
         displayedCameraId = nearest?.id ?: -1L
         var finishedObject: CameraPoint? = null
         for (exited in alertUpdate.exited) {
-            if (exited.spoken) {
+            if (exited.entryHandled && audioSettings.soundFor(exited.`object`.type) != AlertSound.SILENT) {
                 finishedObject = exited.`object`
                 break
             }
         }
         if (finishedObject != null && alertUpdate.activeCount == 0) {
-            soundPlayer.objectFinished(finishedObject)
+            soundPlayer.objectFinished(finishedObject, audioSettings.soundFor(finishedObject.type))
         }
 
         val alertState = runAlertSequence(
@@ -334,17 +341,21 @@ class TrackingService : Service(), LocationListener {
         nearestDistance: Double,
         nearestAlertDistance: Int,
     ): String {
-        val overspeed = update.overspeedCandidate(speedKmh, overspeedThresholdKmh)
-        val pending = update.pendingVoice
-        if (pending != null) {
+        val overspeed = update.overspeedCandidate(speedKmh, overspeedThresholdKmh) {
+            audioSettings.soundFor(it.type) != AlertSound.SILENT
+        }
+        for (pending in update.pendingEntries) {
+            val sound = audioSettings.soundFor(pending.`object`.type)
+            alertTracker.markEntryHandled(pending.`object`.id)
+            if (sound == AlertSound.SILENT) continue
             soundPlayer.announce(
                 pending.`object`,
                 pending.distanceMeters,
                 update.activeCount > 1,
+                sound,
                 overspeed?.distanceMeters,
             )
-            alertTracker.markSpoken(pending.`object`.id)
-            return "Вход подтверждён: голос · ${pending.distanceMeters} м"
+            return "Вход подтверждён: ${sound.title.lowercase()} · ${pending.distanceMeters} м"
         }
         val closest = update.closestActive
         if (overspeed != null) {
@@ -352,7 +363,10 @@ class TrackingService : Service(), LocationListener {
             return "В зоне: ${overspeed.distanceMeters} м · превышение +" +
                 "$overspeedThresholdKmh · ${if (signaled) "сигнал" else "ожидание сигнала"}"
         }
-        if (closest != null && closest.spoken) {
+        if (closest != null && closest.entryHandled) {
+            if (update.overspeedCandidate(speedKmh, overspeedThresholdKmh) != null) {
+                return "В зоне: превышение +$overspeedThresholdKmh · тихо"
+            }
             return "В зоне: ${closest.distanceMeters} м · без превышения"
         }
         val tracking = update.closestTracking
@@ -467,6 +481,7 @@ class TrackingService : Service(), LocationListener {
         alertTracker.clear()
         gpsSignalFilter.reset()
         displayedCameraId = -1L
+        preferences.unregisterOnSharedPreferenceChangeListener(audioSettingsListener)
         soundPlayer.release()
         database.close()
         super.onDestroy()
