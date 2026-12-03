@@ -37,7 +37,7 @@ if [ -z "${JAVA_HOME:-}" ]; then
         exit 1
     fi
 fi
-if [ ! -x "$JAVA_HOME/bin/java" ] || [ ! -x "$JAVA_HOME/bin/keytool" ]; then
+if [ ! -x "$JAVA_HOME/bin/java" ]; then
     echo "JAVA_HOME must point to a JDK: $JAVA_HOME" >&2
     exit 1
 fi
@@ -51,13 +51,11 @@ export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$PROJECT/work/gradle-home}"
 cd "$PROJECT"
 mkdir -p work outputs
 if [ ! -f work/gps-antiradar-debug.keystore ]; then
-    "$JAVA_HOME/bin/keytool" -genkeypair \
-        -keystore work/gps-antiradar-debug.keystore \
-        -storepass android -keypass android \
-        -alias gpsantiradar -keyalg RSA -keysize 2048 -validity 10000 \
-        -dname "CN=GPS AntiRadar Debug,O=Local Development,C=RU"
+    echo "Restore the original work/gps-antiradar-debug.keystore before building a release. Do not generate a replacement key." >&2
+    exit 1
 fi
 
+sh ./gradlew --no-daemon verifyReleaseSigningKey
 sh ./gradlew --no-daemon assembleRelease
 
 for abi in arm64-v8a armeabi-v7a x86 x86_64; do

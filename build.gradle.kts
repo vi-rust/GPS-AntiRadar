@@ -1,5 +1,7 @@
 import com.android.build.api.variant.HasUnitTestBuilder
 import org.gradle.api.tasks.testing.Test
+import java.security.KeyStore
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application") version "9.0.1"
@@ -8,6 +10,30 @@ plugins {
 val appVersionName = "4.9.21"
 
 val mapkitApiKey = "74d6077f-f6ce-4e0e-9fca-a2550f5e4036"
+
+// Existing installations (including 4.9.20) only accept updates signed by this key.
+val releaseCertificateSha256 = "0af2bc120f54d6041708212dff9fc23775aef7e95212068a7014a135d5f7aab2"
+val verifyReleaseSigningKey = tasks.register("verifyReleaseSigningKey") {
+    doLast {
+        val keyFile = rootProject.file("work/gps-antiradar-debug.keystore")
+        check(keyFile.isFile) {
+            "Restore the original work/gps-antiradar-debug.keystore before building a release. Do not generate a replacement key."
+        }
+        val keyStore = KeyStore.getInstance(keyFile, "android".toCharArray())
+        val certificate = checkNotNull(keyStore.getCertificate("gpsantiradar")) {
+            "The signing key must contain the gpsantiradar certificate."
+        }
+        val actualSha256 = MessageDigest.getInstance("SHA-256")
+            .digest(certificate.encoded).joinToString("") { "%02x".format(it) }
+        check(actualSha256 == releaseCertificateSha256) {
+            "Wrong release signing certificate: $actualSha256. Restore the original key to preserve update compatibility."
+        }
+    }
+}
+
+tasks.matching { it.name == "validateSigningRelease" }.configureEach {
+    dependsOn(verifyReleaseSigningKey)
+}
 
 android {
     namespace = "ru.gpsantiradar.app"

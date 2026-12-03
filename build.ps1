@@ -26,20 +26,18 @@ $JavaHome = if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME "bin\ja
 } else { "C:\Program Files\Java\jdk-21" }
 $Gradle = Join-Path $Project "gradlew.bat"
 if (-not (Test-Path $Gradle)) { throw "gradlew.bat was not found" }
-$Keytool = Join-Path $JavaHome "bin\keytool.exe"
 $Keystore = Join-Path $Project "work\gps-antiradar-debug.keystore"
 if (-not (Test-Path $Keystore)) {
-    New-Item -ItemType Directory -Force (Split-Path $Keystore) | Out-Null
-    & $Keytool -genkeypair -keystore $Keystore -storepass android -keypass android `
-        -alias gpsantiradar -keyalg RSA -keysize 2048 -validity 10000 `
-        -dname "CN=GPS AntiRadar Debug,O=Local Development,C=RU"
-    if ($LASTEXITCODE -ne 0) { throw "Failed to create the signing key" }
+    throw "Restore the original work/gps-antiradar-debug.keystore before building a release. Do not generate a replacement key."
 }
 
 $env:JAVA_HOME = $JavaHome
 $env:ANDROID_HOME = $Sdk
 $env:ANDROID_SDK_ROOT = $Sdk
 New-Item -ItemType Directory -Force $Output | Out-Null
+
+& $Gradle --no-daemon verifyReleaseSigningKey
+if ($LASTEXITCODE -ne 0) { throw "Release signing key verification failed" }
 
 & $Gradle --no-daemon clean assembleRelease
 if ($LASTEXITCODE -ne 0) { throw "Android build failed" }
