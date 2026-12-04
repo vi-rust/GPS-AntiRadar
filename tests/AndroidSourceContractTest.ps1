@@ -105,6 +105,7 @@ if ($Activity -match '\u041C\u043E\u0438 \u043E\u0431\u044A\u0435\u043A\u0442\u0
     throw "The removed user-object menu item must not return"
 }
 Assert-Contains $Activity 'RadarBaseTypes\.allTypes\(\)' "User editor must expose every known object type"
+Assert-Contains $Activity 'fun showQuickAddUserObjectDialog\(position: Point\)\s*\{\s*val objectTypes = RadarBaseTypes\.typesByName\(\)' "Quick add must list object types in Russian alphabetical order"
 Assert-Contains $Activity '\u0417\u0430\u043F\u0440\u0435\u0442\u0438\u0442\u044C \u043F\u0435\u0440\u0435\u0442\u0430\u0441\u043A\u0438\u0432\u0430\u043D\u0438\u0435' "User editor must expose the concise dragging lock label"
 if ($Activity -match '\u0417\u0430\u043F\u0440\u0435\u0442\u0438\u0442\u044C \u043F\u0435\u0440\u0435\u0442\u0430\u0441\u043A\u0438\u0432\u0430\u043D\u0438\u0435 \u0434\u043E\u043B\u0433\u0438\u043C \u043D\u0430\u0436\u0430\u0442\u0438\u0435\u043C') {
     throw "The obsolete long-press dragging label must not return"
@@ -247,7 +248,7 @@ Assert-Contains $SharedMapLayer 'AppSettings\.LOCATION_ARROW_SCALE' "Location ar
 Assert-Contains $SharedMapLayer 'setScale\(locationArrowScale\(\)\)' "Location arrow scale must be applied to its icon style"
 Assert-Contains $SharedMapLayer 'fun cameraState\(\): CarMapCameraState\?' "Shared map must expose restorable camera state"
 Assert-Contains $SharedMapLayer 'initialLoadGeneration\+\+' "Restoring a camera must cancel stale initial positioning"
-Assert-Contains $SharedMapLayer 'individualMarkerStyle\(\): IconStyle = IconStyle\(\)[\s\S]*?setRotationType\(RotationType\.NO_ROTATION\)[\s\S]*?setFlat\(false\)' "Object icons must stay upright when the map rotates"
+Assert-Contains $SharedMapLayer 'markerStyle\(entity: MapMarkerLayout\.Entity\): IconStyle = IconStyle\(\)[\s\S]*?setRotationType\(RotationType\.NO_ROTATION\)[\s\S]*?setFlat\(false\)' "Object icons must stay upright when the map rotates"
 Assert-Contains $SharedMapLayer 'locationMarkerStyle\(\): IconStyle = IconStyle\(\)[\s\S]*?setRotationType\(RotationType\.ROTATE\)[\s\S]*?setFlat\(true\)' "The current-location arrow must keep following its heading"
 Assert-Contains $SharedMapLayer 'removeCameraListener' "Destroy must remove the camera listener"
 Assert-Contains $SharedMapLayer 'MapMarkerHitTest\.nearest' "Projected taps must use the shared hit test"
@@ -357,7 +358,7 @@ Assert-Contains $BuildGradle 'kotlin\.directories\.add\("src/test/kotlin"\)' "Te
 if ($BuildGradle -match 'src/ru') {
     throw "Legacy production source directory must not be configured"
 }
-Assert-Contains $BuildGradle 'versionCode\s*=\s*59' "Release versionCode changed unexpectedly"
+Assert-Contains $BuildGradle 'versionCode\s*=\s*60' "Release versionCode changed unexpectedly"
 Assert-Contains $BuildGradle 'appVersionName\s*=\s*"4\.9\.22"' "Release versionName changed unexpectedly"
 foreach ($Dependency in @(
         [pscustomobject]@{ Configuration = "implementation"; Coordinate = "androidx.car.app:app:1.7.0" },

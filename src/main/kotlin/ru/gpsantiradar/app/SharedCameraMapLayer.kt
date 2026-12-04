@@ -261,13 +261,19 @@ class SharedCameraMapLayer(context: Context?, mapWindow: MapWindow?, host: Host?
         centerOnLocationFromGps(speedKmh)
     }
 
-    /** Applies emphasis only to zones confirmed active by the tracking algorithm. */
+    /** Updates marker sizes and coverage for objects confirmed active by the tracking algorithm. */
     fun updateActiveCameras(cameraIds: LongArray) {
         if (destroyed) return
         val nextActiveCameraIds = cameraIds.filterTo(linkedSetOf()) { it >= 0L }
         if (activeCameraIds == nextActiveCameraIds) return
-        val changedCameraIds = activeCameraIds + nextActiveCameraIds
+        val previousActiveCameraIds = activeCameraIds
+        val changedCameraIds = previousActiveCameraIds + nextActiveCameraIds
         activeCameraIds = nextActiveCameraIds
+        for ((key, entity) in renderedMarkerEntities) {
+            if (entity.iconScale(previousActiveCameraIds) != entity.iconScale(nextActiveCameraIds)) {
+                renderedMarkerObjects[key]?.setIconStyle(markerStyle(entity))
+            }
+        }
         if (coverageSettings().displayMode == ZoneDisplayMode.ACTIVE_ONLY) {
             rebuildCameraCoverage()
         } else {
@@ -492,11 +498,11 @@ class SharedCameraMapLayer(context: Context?, mapWindow: MapWindow?, host: Host?
             return collection.addPlacemark(
                 point,
                 clusterIcon(entity.memberIds.size),
-                clusterMarkerStyle(),
+                markerStyle(entity),
             )
         }
         val camera = checkNotNull(entity.camera)
-        val marker = collection.addPlacemark(point, iconForCamera(camera), individualMarkerStyle())
+        val marker = collection.addPlacemark(point, iconForCamera(camera), markerStyle(entity))
         if (camera.isCameraOrControl()) marker.direction = shootingBearing(camera)
         marker.userData = camera
         marker.addTapListener(placemarkTapListenerReference)
@@ -516,7 +522,9 @@ class SharedCameraMapLayer(context: Context?, mapWindow: MapWindow?, host: Host?
         }
         if (current.cluster) {
             if (previous.memberIds.size != current.memberIds.size) {
-                marker.setIcon(clusterIcon(current.memberIds.size))
+                marker.setIcon(clusterIcon(current.memberIds.size), markerStyle(current))
+            } else if (previous.iconScale(activeCameraIds) != current.iconScale(activeCameraIds)) {
+                marker.setIconStyle(markerStyle(current))
             }
             return
         }
@@ -524,7 +532,7 @@ class SharedCameraMapLayer(context: Context?, mapWindow: MapWindow?, host: Host?
         val oldCamera = checkNotNull(previous.camera)
         val newCamera = checkNotNull(current.camera)
         if (oldCamera.type != newCamera.type || oldCamera.userDefined != newCamera.userDefined) {
-            marker.setIcon(iconForCamera(newCamera))
+            marker.setIcon(iconForCamera(newCamera), markerStyle(current))
         }
         val oldDirection = if (oldCamera.isCameraOrControl()) shootingBearing(oldCamera) else 0f
         val newDirection = if (newCamera.isCameraOrControl()) shootingBearing(newCamera) else 0f
@@ -556,19 +564,12 @@ class SharedCameraMapLayer(context: Context?, mapWindow: MapWindow?, host: Host?
         }
     }
 
-    private fun individualMarkerStyle(): IconStyle = IconStyle()
+    private fun markerStyle(entity: MapMarkerLayout.Entity): IconStyle = IconStyle()
         .setAnchor(android.graphics.PointF(0.5f, 0.5f))
         .setRotationType(RotationType.NO_ROTATION)
         .setFlat(false)
-        .setScale(1.0f)
-        .setZIndex(10f)
-
-    private fun clusterMarkerStyle(): IconStyle = IconStyle()
-        .setAnchor(android.graphics.PointF(0.5f, 0.5f))
-        .setRotationType(RotationType.NO_ROTATION)
-        .setFlat(false)
-        .setScale(1.0f)
-        .setZIndex(20f)
+        .setScale(entity.iconScale(activeCameraIds))
+        .setZIndex(if (entity.cluster) 20f else 10f)
 
     private fun clusterIcon(count: Int): ImageProvider =
         clusterIcons.getOrPut(count) { createClusterIcon(count) }

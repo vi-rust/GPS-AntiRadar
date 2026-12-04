@@ -62,6 +62,8 @@ object MapMarkerLayout {
         val camera: CameraPoint?
     ) {
         val memberIds: List<Long> = Collections.unmodifiableList(ArrayList(memberIds))
+        fun iconScale(activeIds: Set<Long>): Float = if (memberIds.any(activeIds::contains)) 1f else 0.5f
+
         fun samePresentation(other: Entity?): Boolean = other != null && key == other.key && cluster == other.cluster &&
             latitude.compareTo(other.latitude) == 0 && longitude.compareTo(other.longitude) == 0 &&
             memberIds == other.memberIds && sameCameraPresentation(camera, other.camera)

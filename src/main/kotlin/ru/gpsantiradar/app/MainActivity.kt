@@ -1048,7 +1048,7 @@ class MainActivity : Activity() {
     }
 
     private fun showQuickAddUserObjectDialog(position: Point) {
-        val objectTypes = RadarBaseTypes.allTypes()
+        val objectTypes = RadarBaseTypes.typesByName()
         val titles = objectTypes.map(RadarBaseTypes::name)
         val dialog = AlertDialog.Builder(this, dialogTheme())
             .setTitle("Тип нового объекта")
