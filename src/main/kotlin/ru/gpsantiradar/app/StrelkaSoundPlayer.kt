@@ -72,6 +72,14 @@ class StrelkaSoundPlayer(context: Context) {
     }
 
     @Synchronized
+    fun playTripEvent(event: TripEvent, profile: AlertProfile) {
+        if (released) return
+        val clip = event.clipFor(profile) ?: return
+        add(clip, 1f)
+        startWorkerIfNeeded()
+    }
+
+    @Synchronized
     fun beepIfIdle(distanceMeters: Int): Boolean {
         if (released || playbackWorker != null || queue.isNotEmpty()) return false
         add("beep.mp3", StrelkaAlertAlgorithm.beepVolume(distanceMeters))

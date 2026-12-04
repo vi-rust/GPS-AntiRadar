@@ -159,7 +159,7 @@ class TrackingService : Service(), LocationListener {
             headings.visualHeading,
             if (location.hasAccuracy()) location.accuracy else Float.NaN,
             now,
-        )
+        ) { event -> soundPlayer.playTripEvent(event, audioSettings.profile) }
         val overspeedThresholdKmh = AppSettings.clampOverspeedThreshold(
             getSharedPreferences(AppSettings.PREFERENCES, MODE_PRIVATE).getInt(
                 AppSettings.OVERSPEED_THRESHOLD,

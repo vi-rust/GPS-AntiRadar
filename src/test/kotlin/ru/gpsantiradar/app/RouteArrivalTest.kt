@@ -1,7 +1,10 @@
 package ru.gpsantiradar.app
 
 import android.os.Looper
+import com.yandex.mapkit.LocalizedValue
 import com.yandex.mapkit.directions.driving.DrivingRoute
+import com.yandex.mapkit.directions.driving.DrivingRouteMetadata
+import com.yandex.mapkit.directions.driving.Weight
 import com.yandex.mapkit.geometry.Point
 import com.yandex.mapkit.geometry.Polyline
 import com.yandex.mapkit.geometry.PolylinePosition
@@ -35,6 +38,46 @@ class RouteArrivalTest {
 
     private val finish = Point(0.0, 0.001)
     private val points = listOf(Point(0.0, 0.0), finish)
+
+    @Test
+    fun movementAndArrivalEmitOncePerTrip() {
+        val manager = RouteManager()
+        val events = mutableListOf<TripEvent>()
+        fun fix(longitude: Double) = manager.updateLocation(0.0, longitude, 90f, 4f) { events.add(it) }
+        fun begin() {
+            manager.buildRoute(points.first(), finish)
+            activate(manager, points)
+        }
+
+        begin()
+        fix(0.0)
+        fix(0.00002)
+        assertTrue(events.isEmpty())
+        fix(0.0002)
+        assertEquals(listOf(TripEvent.START), events)
+        // A recalculation replaces the geometry within the same trip.
+        activate(manager, listOf(Point(0.0, 0.0002), finish))
+        fix(0.0004)
+        fix(finish.longitude)
+        fix(finish.longitude)
+        assertEquals(listOf(TripEvent.START, TripEvent.FINISH), events)
+
+        begin()
+        fix(0.0003)
+        manager.clearRoute()
+        fix(finish.longitude)
+        assertEquals(listOf(TripEvent.START, TripEvent.FINISH, TripEvent.START), events)
+    }
+
+    @Test
+    fun onlyVoiceProfilePlaysTripAnnouncements() {
+        assertEquals("trip_start.mp3", TripEvent.START.clipFor(AlertProfile.VOICE))
+        assertEquals("trip_finish.mp3", TripEvent.FINISH.clipFor(AlertProfile.VOICE))
+        for (profile in listOf(AlertProfile.SOUND, AlertProfile.SILENT, AlertProfile.CUSTOM)) {
+            assertNull(TripEvent.START.clipFor(profile))
+            assertNull(TripEvent.FINISH.clipFor(profile))
+        }
+    }
 
     @Test
     fun arrivalAtRoadEndpointClearsRouteOnceAndDismissesMessage() {
@@ -93,9 +136,18 @@ class RouteArrivalTest {
 
     private fun activate(manager: RouteManager, points: List<Point>, position: PolylinePosition = PolylinePosition(0, 0.0)) {
         val geometry = Polyline(points)
+        val metadata = object : DrivingRouteMetadata() {
+            override fun getWeight(): Weight {
+                val value = LocalizedValue(0.0, "")
+                return Weight(value, value, value)
+            }
+        }
         val route = Proxy.newProxyInstance(DrivingRoute::class.java.classLoader, arrayOf(DrivingRoute::class.java)) {
             _, method, _ -> when (method.name) {
                 "getGeometry" -> geometry
+                "setPosition" -> null
+                "metadataAt" -> metadata
+                "getJamSegments" -> emptyList<Any>()
                 "removeConditionsListener" -> null
                 else -> throw AssertionError("Unexpected MapKit call: ${method.name}")
             }

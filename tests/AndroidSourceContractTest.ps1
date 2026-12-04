@@ -357,7 +357,7 @@ Assert-Contains $BuildGradle 'kotlin\.directories\.add\("src/test/kotlin"\)' "Te
 if ($BuildGradle -match 'src/ru') {
     throw "Legacy production source directory must not be configured"
 }
-Assert-Contains $BuildGradle 'versionCode\s*=\s*58' "Release versionCode changed unexpectedly"
+Assert-Contains $BuildGradle 'versionCode\s*=\s*59' "Release versionCode changed unexpectedly"
 Assert-Contains $BuildGradle 'appVersionName\s*=\s*"4\.9\.22"' "Release versionName changed unexpectedly"
 foreach ($Dependency in @(
         [pscustomobject]@{ Configuration = "implementation"; Coordinate = "androidx.car.app:app:1.7.0" },

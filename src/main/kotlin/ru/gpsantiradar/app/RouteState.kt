@@ -11,6 +11,13 @@ enum class RouteStatus {
     ERROR,
 }
 
+enum class TripEvent(private val voiceClip: String) {
+    START("trip_start.mp3"),
+    FINISH("trip_finish.mp3");
+
+    fun clipFor(profile: AlertProfile): String? = if (profile == AlertProfile.VOICE) voiceClip else null
+}
+
 data class RouteSnapshot(
     val requestId: Long = 0L,
     val status: RouteStatus = RouteStatus.IDLE,

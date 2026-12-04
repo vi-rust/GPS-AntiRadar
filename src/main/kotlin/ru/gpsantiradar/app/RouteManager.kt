@@ -33,6 +33,7 @@ class RouteManager {
     private var activeListener: DrivingSession.DrivingRouteListener? = null
     private var activeRoute: DrivingRoute? = null
     private var activeRoutePosition: PolylinePosition? = null
+    private var pendingDeparturePoint: Point? = null
     private var requestGeneration = 0L
     private var visibleRouteId = 0L
     private var lastRerouteAttemptMillis = 0L
@@ -85,6 +86,7 @@ class RouteManager {
             activeListener = null
             requestGeneration++
             detachActiveRoute()
+            pendingDeparturePoint = start
             val routeId = ++visibleRouteId
             lastRerouteAttemptMillis = SystemClock.elapsedRealtime()
             lastProgressPublishMillis = 0L
@@ -106,6 +108,7 @@ class RouteManager {
         headingDegrees: Float,
         accuracyMeters: Float,
         elapsedRealtimeMillis: Long = SystemClock.elapsedRealtime(),
+        onTripEvent: (TripEvent) -> Unit = {},
     ) {
         if (!latitude.isFinite() || !longitude.isFinite() ||
             latitude !in -90.0..90.0 || longitude !in -180.0..180.0
@@ -118,6 +121,7 @@ class RouteManager {
                 headingDegrees,
                 accuracyMeters,
                 elapsedRealtimeMillis,
+                onTripEvent,
             )
         }
     }
@@ -132,6 +136,7 @@ class RouteManager {
         activeSession = null
         activeListener = null
         detachActiveRoute()
+        pendingDeparturePoint = null
         lastRerouteAttemptMillis = 0L
         val ended = RouteSnapshot(requestId = ++visibleRouteId, status = status)
         publish(ended)
@@ -147,6 +152,7 @@ class RouteManager {
         headingDegrees: Float,
         accuracyMeters: Float,
         elapsedRealtimeMillis: Long,
+        onTripEvent: (TripEvent) -> Unit,
     ) {
         if (snapshot.status != RouteStatus.READY ||
             !RouteRefreshPolicy.acceptsAccuracy(accuracyMeters)
@@ -195,6 +201,7 @@ class RouteManager {
             if (RouteRefreshPolicy.onFinalApproach(routePoints, projection)) {
                 if (nearFinish && accuracyMeters in 0f..RouteRefreshPolicy.ARRIVAL_RADIUS_METERS.toFloat()) {
                     endRoute(RouteStatus.ARRIVED)
+                    onTripEvent(TripEvent.FINISH)
                 }
                 // Keep the remaining line and destination visible until arrival is confirmed.
                 return
@@ -219,6 +226,14 @@ class RouteManager {
                 projection,
             )
             if (forwardDistance <= MIN_MEANINGFUL_PROGRESS_METERS) return
+            val departure = pendingDeparturePoint
+            if (departure != null && accuracyMeters.isFinite() &&
+                Geo.distanceMeters(departure.latitude, departure.longitude, location.latitude, location.longitude) >
+                    max(MIN_DEPARTURE_METERS, accuracyMeters.toDouble())
+            ) {
+                pendingDeparturePoint = null
+                onTripEvent(TripEvent.START)
+            }
             if (forwardDistance < RouteRefreshPolicy.progressStepMeters(accuracyMeters) &&
                 lastProgressPublishMillis > 0L &&
                 elapsedRealtimeMillis - lastProgressPublishMillis < RouteRefreshPolicy.MAX_PROGRESS_SILENCE_MILLIS
@@ -423,5 +438,6 @@ class RouteManager {
         const val ARRIVAL_MESSAGE_MILLIS = 5_000L
         const val MAX_FORWARD_SEGMENTS = 300
         const val MIN_MEANINGFUL_PROGRESS_METERS = 0.5
+        const val MIN_DEPARTURE_METERS = 10.0
     }
 }
