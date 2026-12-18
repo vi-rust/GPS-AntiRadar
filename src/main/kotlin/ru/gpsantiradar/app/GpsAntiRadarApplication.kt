@@ -3,6 +3,8 @@ package ru.gpsantiradar.app
 import android.app.Application
 import android.content.Context
 import com.yandex.mapkit.MapKitFactory
+import com.yandex.runtime.i18n.I18nManagerFactory
+import com.yandex.runtime.i18n.SystemOfMeasurement
 
 class GpsAntiRadarApplication : Application() {
     private val mapKitLifecycle = MapKitLifecycle(object : MapKitLifecycle.Delegate {
@@ -44,8 +46,10 @@ class GpsAntiRadarApplication : Application() {
             if (key.isEmpty()) return false
             return try {
                 MapKitFactory.setApiKey(key)
+                MapKitFactory.setLocale("ru_RU")
                 MapKitFactory.initialize(context.applicationContext)
                 initialized = true
+                I18nManagerFactory.getI18nManagerInstance().som = SystemOfMeasurement.METRIC
                 MapCacheSettings.applySavedLimit(context)
                 true
             } catch (_: Throwable) { false }

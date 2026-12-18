@@ -18,7 +18,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
-import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
@@ -325,7 +324,7 @@ class TrackingService : Service(), LocationListener {
         val line = if (nearest == null) {
             "${speedKmh.roundToInt()} km/h"
         } else {
-            "${nearest.typeName()} - ${formatDistance(nearestDistance)}"
+            "${nearest.typeName()} - ${DistanceFormatter.format(nearestDistance)}"
         }
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
             .notify(NOTIFICATION_ID, notification(line))
@@ -384,12 +383,6 @@ class TrackingService : Service(), LocationListener {
         val previous = previousGps ?: return false
         val ageNanos = SystemClock.elapsedRealtimeNanos() - previous.elapsedRealtimeNanos
         return ageNanos >= 0 && ageNanos < 10_000_000_000L
-    }
-
-    private fun formatDistance(meters: Double): String = if (meters >= 1000) {
-        String.format(Locale.US, "%.1f км", meters / 1000.0)
-    } else {
-        "${meters.roundToInt()} м"
     }
 
     private fun sendUpdate(

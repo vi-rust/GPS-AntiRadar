@@ -165,7 +165,7 @@ Assert-Contains $Activity 'extractSearchResults\(response, start\)' "The complet
 if ($Activity -match 'requestNearestStreetHouses|submit\(samplePoint|setSortByDistance|resubmit\(listener\)|Address\.Component\.Kind\.(HOUSE|STREET)|AddressQueryMatcher') {
     throw "Address input must not filter MapKit results or use adaptive discovery"
 }
-Assert-Contains $Activity 'formatAddressDistance' "Address suggestions must show their distance"
+Assert-Contains $Activity 'DistanceFormatter\.format\(item\.distanceMeters\)' "Address suggestions must show their distance"
 if ($Activity -match '\.setTitle\("\u041A\u043E\u043D\u0435\u0447\u043D\u044B\u0439 \u0430\u0434\u0440\u0435\u0441"\)') {
     throw "The address dialog must not waste space on a title"
 }

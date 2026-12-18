@@ -1,6 +1,5 @@
 package ru.gpsantiradar.app
 
-import java.util.Locale
 import kotlin.math.roundToInt
 
 class DrivingHudPresentation private constructor(
@@ -22,7 +21,7 @@ class DrivingHudPresentation private constructor(
             val hasObject = snapshot.hasObject()
             val hasActiveObject = snapshot.hasActiveCamera()
             val speedColor = color(snapshot, hasActiveObject, overspeedThresholdKmh)
-            val distanceText = if (snapshot.distanceMeters < 0) "—" else formatDistance(snapshot.distanceMeters)
+            val distanceText = DistanceFormatter.format(snapshot.distanceMeters.toDouble()).ifEmpty { "—" }
             val cameraText = if (hasObject) snapshot.cameraName + limitSuffix(snapshot.speedLimitKmh)
                 else "Объектов впереди нет"
             return DrivingHudPresentation(
@@ -38,8 +37,6 @@ class DrivingHudPresentation private constructor(
             return if (snapshot.speedKmh >= snapshot.speedLimitKmh + threshold) COLOR_OVERSPEED else COLOR_ALERT
         }
 
-        private fun formatDistance(meters: Int) =
-            if (meters >= 1000) String.format(Locale.US, "%.1f км", meters / 1000.0) else "$meters м"
         private fun limitSuffix(speedLimitKmh: Int) = if (speedLimitKmh > 0) "  ·  $speedLimitKmh км/ч" else ""
     }
 }

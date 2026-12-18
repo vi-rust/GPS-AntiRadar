@@ -627,7 +627,7 @@ class MainActivity : Activity() {
                         LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                     )
                     addView(
-                        text(formatAddressDistance(item.distanceMeters), 14, secondaryTextColor(), Typeface.NORMAL),
+                        text(DistanceFormatter.format(item.distanceMeters), 14, secondaryTextColor(), Typeface.NORMAL),
                     )
                 }
                 row.addView(
@@ -1018,15 +1018,6 @@ class MainActivity : Activity() {
             sin(longitudeDelta / 2).let { it * it }
         return EARTH_RADIUS_METERS * 2 * atan2(sqrt(haversine), sqrt(1 - haversine))
     }
-
-    private fun formatAddressDistance(distanceMeters: Double): String =
-        if (!distanceMeters.isFinite()) {
-            ""
-        } else if (distanceMeters < 1_000) {
-            "${distanceMeters.roundToInt()} м"
-        } else {
-            String.format(Locale.getDefault(), "%.1f км", distanceMeters / 1_000)
-        }
 
     private fun deliverAddressSearchError(requestId: Long, onError: (String) -> Unit) {
         runOnUiThread {
